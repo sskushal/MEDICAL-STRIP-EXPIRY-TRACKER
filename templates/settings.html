@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Settings - MedTrack AI{% endblock %}
+{% block page_title %}Account &amp; Alert Settings{% endblock %}
+{% block page_subtitle %}Manage your profile, password, alert window, and sample data{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="med-card p-3 p-md-4 mb-4">
+      <h2 class="h6 fw-bold mb-3"><i class="bi bi-person-gear text-primary me-2"></i>Profile &amp; Alert Preferences</h2>
+      <form method="post" action="{{ url_for('settings') }}">
+        <input type="hidden" name="action" value="profile" />
+        <div class="mb-3">
+          <label class="form-label small fw-medium">Username</label>
+          <input type="text" name="username" class="form-control" value="{{ g.user.username }}" required />
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-medium">Email Address</label>
+          <input type="email" name="email" class="form-control" value="{{ g.user.email }}" required />
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-medium">"Expiring Soon" Alert Window (Days)</label>
+          <input type="number" name="alert_days" class="form-control" value="{{ g.user.alert_days or 30 }}" min="1" max="180" required />
+          <div class="form-text">Medicines expiring within this many days are highlighted in orange (default: 30 days).</div>
+        </div>
+        <button type="submit" class="btn btn-med-primary btn-sm px-3">Save Preferences</button>
+      </form>
+    </div>
+
+    <div class="med-card p-3 p-md-4">
+      <h2 class="h6 fw-bold mb-2"><i class="bi bi-database-add text-success me-2"></i>Sample Test Data</h2>
+      <p class="small text-muted mb-3">
+        Populate 6 realistic medicine records (covering Expired, Expiring Soon, and Safe statuses) to test dashboard analytics, alerts, and CSV reports.
+      </p>
+      <form method="post" action="{{ url_for('seed_samples') }}">
+        <button type="submit" class="btn btn-outline-success btn-sm">
+          <i class="bi bi-plus-circle me-1"></i> Load Sample Medicine Records
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="med-card p-3 p-md-4 mb-4">
+      <h2 class="h6 fw-bold mb-3"><i class="bi bi-key text-primary me-2"></i>Change Password</h2>
+      <form method="post" action="{{ url_for('settings') }}">
+        <input type="hidden" name="action" value="password" />
+        <div class="mb-3">
+          <label class="form-label small fw-medium">Current Password</label>
+          <input type="password" name="current_password" class="form-control" required />
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-medium">New Password</label>
+          <input type="password" name="new_password" class="form-control" minlength="6" required />
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-medium">Confirm New Password</label>
+          <input type="password" name="confirm_password" class="form-control" minlength="6" required />
+        </div>
+        <button type="submit" class="btn btn-outline-primary btn-sm px-3">Update Password</button>
+      </form>
+    </div>
+
+    <div class="med-card p-3 p-md-4">
+      <h2 class="h6 fw-bold mb-3"><i class="bi bi-info-circle text-primary me-2"></i>Account Summary</h2>
+      <dl class="row small mb-0">
+        <dt class="col-6 text-muted">Account Created</dt>
+        <dd class="col-6">{{ g.user.created_at }}</dd>
+        <dt class="col-6 text-muted">Total Medicines</dt>
+        <dd class="col-6 fw-semibold">{{ stats.total }}</dd>
+        <dt class="col-6 text-muted">Expired Medicines</dt>
+        <dd class="col-6 text-danger fw-semibold">{{ stats.expired_count }}</dd>
+        <dt class="col-6 text-muted">Expiring Soon</dt>
+        <dd class="col-6 fw-semibold" style="color: var(--med-warning);">{{ stats.expiring_soon_count }}</dd>
+        <dt class="col-6 text-muted">Safe Medicines</dt>
+        <dd class="col-6 text-success fw-semibold">{{ stats.safe_count }}</dd>
+      </dl>
+    </div>
+  </div>
+</div>
+{% endblock %}

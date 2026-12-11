@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Reports - MedTrack AI{% endblock %}
+{% block page_title %}Medicine Expiry Reports{% endblock %}
+{% block page_subtitle %}Generate filtered reports and export inventory data as CSV{% endblock %}
+
+{% block content %}
+<div class="med-card p-3 p-md-4 mb-4 no-print">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+    <div class="btn-group flex-wrap" role="group">
+      <a href="{{ url_for('reports', filter='all') }}" class="btn btn-sm {% if report_filter == 'all' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+        All Medicines ({{ stats.total }})
+      </a>
+      <a href="{{ url_for('reports', filter='expired') }}" class="btn btn-sm {% if report_filter == 'expired' %}btn-danger{% else %}btn-outline-danger{% endif %}">
+        Expired ({{ stats.expired_count }})
+      </a>
+      <a href="{{ url_for('reports', filter='expiring_soon') }}" class="btn btn-sm {% if report_filter == 'expiring_soon' %}btn-warning{% else %}btn-outline-warning{% endif %}">
+        Expiring &le; {{ soon_days }}d ({{ stats.expiring_soon_count }})
+      </a>
+      <a href="{{ url_for('reports', filter='safe') }}" class="btn btn-sm {% if report_filter == 'safe' %}btn-success{% else %}btn-outline-success{% endif %}">
+        Safe ({{ stats.safe_count }})
+      </a>
+    </div>
+
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-sm btn-outline-secondary" onclick="window.print()">
+        <i class="bi bi-printer me-1"></i> Print
+      </button>
+      <a href="{{ url_for('download_report_csv', filter=report_filter) }}" class="btn btn-sm btn-med-green">
+        <i class="bi bi-download me-1"></i> Download CSV
+      </a>
+    </div>
+  </div>
+</div>
+
+<div class="med-card p-3 p-md-4">
+  <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+    <div>
+      <h2 class="h6 fw-bold mb-0">
+        {% if report_filter == 'expired' %}Expired Medicines Report
+        {% elif report_filter == 'expiring_soon' %}Medicines Expiring Within {{ soon_days }} Days
+        {% elif report_filter == 'safe' %}Safe Medicines Report
+        {% else %}Complete Medicine Inventory Report{% endif %}
+      </h2>
+      <div class="small text-muted">Generated on {{ generated_date }} &bull; Account: {{ g.user.username }}</div>
+    </div>
+    <span class="badge bg-light text-dark border">{{ medicines | length }} record{{ 's' if medicines | length != 1 else '' }}</span>
+  </div>
+
+  {% if medicines %}
+    <div class="table-responsive">
+      <table class="table table-bordered table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>#</th>
+            <th>Medicine Name</th>
+            <th>Batch No.</th>
+            <th>MFG Date</th>
+            <th>Expiry Date</th>
+            <th>Status</th>
+            <th>Timeline</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for med in medicines %}
+            <tr>
+              <td>{{ loop.index }}</td>
+              <td class="fw-semibold">{{ med.medicine_name }}</td>
+              <td><code>{{ med.batch_number or 'N/A' }}</code></td>
+              <td>{{ med.manufacturing_date or '—' }}</td>
+              <td>{{ med.expiry_date }}</td>
+              <td>
+                {% if med.status == 'Expired' %}
+                  <span class="status-pill status-expired">Expired</span>
+                {% elif med.status == 'Expiring Soon' %}
+                  <span class="status-pill status-expiring-soon">Expiring Soon</span>
+                {% else %}
+                  <span class="status-pill status-safe">Safe</span>
+                {% endif %}
+              </td>
+              <td class="small">{{ med.status_detail }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="text-center py-4 text-muted small">
+      No records match this report filter.
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

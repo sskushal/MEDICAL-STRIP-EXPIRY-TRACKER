@@ -1,0 +1,15 @@
+.venv/
+.pytest_cache/
+__pycache__/
+*.pyc
+.env
+instance/
+uploads/
+cookies.txt
+headers.txt
+login_headers.txt
+save_follow.html
+save_response.html
+scan_response.json
+.gitignoregit
+.gitignorenotepad

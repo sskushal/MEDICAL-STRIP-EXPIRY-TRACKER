@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Expiry Alerts - MedTrack AI{% endblock %}
+{% block page_title %}Expiry Notifications &amp; Alerts{% endblock %}
+{% block page_subtitle %}Color-coded warnings for expired and soon-to-expire medicines{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="med-card p-3 border-start border-4 border-danger">
+      <div class="small text-muted fw-medium">Expired (Red Alert)</div>
+      <div class="h3 fw-bold text-danger mb-0">{{ expired | length }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="med-card p-3 border-start border-4 border-warning">
+      <div class="small text-muted fw-medium">Expiring Within {{ soon_days }} Days (Orange)</div>
+      <div class="h3 fw-bold mb-0" style="color: var(--med-warning);">{{ expiring_soon | length }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="med-card p-3 border-start border-4 border-success">
+      <div class="small text-muted fw-medium">Safe Medicines (Green)</div>
+      <div class="h3 fw-bold text-success mb-0">{{ safe_count }}</div>
+    </div>
+  </div>
+</div>
+
+{% if not expired and not expiring_soon %}
+  <div class="med-card p-5 text-center">
+    <i class="bi bi-shield-fill-check text-success fs-1 d-block mb-2"></i>
+    <h2 class="h5 fw-bold">No Active Expiry Alerts</h2>
+    <p class="text-muted small mb-0">None of your tracked medicines are expired or expiring within the next {{ soon_days }} days.</p>
+  </div>
+{% endif %}
+
+{% if expired %}
+  <div class="med-card p-3 p-md-4 mb-4 border-danger border-opacity-25">
+    <div class="d-flex align-items-center gap-2 mb-3">
+      <span class="status-pill status-expired"><i class="bi bi-x-octagon-fill"></i> Critical: Expired Medicines</span>
+      <span class="small text-muted">Dispose safely according to pharmacy guidelines</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Medicine Name</th>
+            <th>Batch No.</th>
+            <th>Expiry Date</th>
+            <th>Overdue</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for med in expired %}
+            <tr>
+              <td class="fw-semibold">{{ med.medicine_name }}</td>
+              <td><code>{{ med.batch_number or 'N/A' }}</code></td>
+              <td class="text-danger fw-semibold">{{ med.expiry_date }}</td>
+              <td><span class="status-pill status-expired">{{ med.status_detail }}</span></td>
+              <td class="text-end">
+                <form method="post" action="{{ url_for('delete_medicine', medicine_id=med.medicine_id) }}" class="d-inline">
+                  <input type="hidden" name="next" value="alerts" />
+                  <button type="submit" class="btn btn-sm btn-outline-danger">
+                    <i class="bi bi-trash me-1"></i> Remove
+                  </button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+
+{% if expiring_soon %}
+  <div class="med-card p-3 p-md-4 border-warning border-opacity-25">
+    <div class="d-flex align-items-center gap-2 mb-3">
+      <span class="status-pill status-expiring-soon"><i class="bi bi-exclamation-triangle-fill"></i> Warning: Expiring Within {{ soon_days }} Days</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Medicine Name</th>
+            <th>Batch No.</th>
+            <th>Expiry Date</th>
+            <th>Remaining</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for med in expiring_soon %}
+            <tr>
+              <td class="fw-semibold">{{ med.medicine_name }}</td>
+              <td><code>{{ med.batch_number or 'N/A' }}</code></td>
+              <td class="fw-semibold" style="color: var(--med-warning);">{{ med.expiry_date }}</td>
+              <td><span class="status-pill status-expiring-soon">{{ med.status_detail }}</span></td>
+              <td class="text-end">
+                <a href="{{ url_for('inventory', status='expiring_soon') }}" class="btn btn-sm btn-outline-primary">
+                  Manage
+                </a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - MedTrack AI{% endblock %}
+{% block page_title %}Medicine Expiry Dashboard{% endblock %}
+{% block page_subtitle %}Real-time overview of your medicine cabinet ({{ today_str }}){% endblock %}
+
+{% block content %}
+<!-- Expiry Warning Banner -->
+{% if stats.expired_count > 0 or stats.expiring_soon_count > 0 %}
+  <div class="alert {% if stats.expired_count > 0 %}alert-danger{% else %}alert-warning{% endif %} d-flex flex-wrap align-items-center justify-content-between gap-2 shadow-sm border-0 mb-4" role="alert">
+    <div class="d-flex align-items-center gap-2">
+      <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+      <div>
+        <strong>Attention Required:</strong>
+        {% if stats.expired_count > 0 %}
+          You have <strong>{{ stats.expired_count }}</strong> expired medicine{{ 's' if stats.expired_count != 1 else '' }}
+        {% endif %}
+        {% if stats.expired_count > 0 and stats.expiring_soon_count > 0 %}and{% endif %}
+        {% if stats.expiring_soon_count > 0 %}
+          <strong>{{ stats.expiring_soon_count }}</strong> medicine{{ 's' if stats.expiring_soon_count != 1 else '' }} expiring within {{ soon_days }} days.
+        {% endif %}
+      </div>
+    </div>
+    <a href="{{ url_for('alerts') }}" class="btn btn-sm {% if stats.expired_count > 0 %}btn-danger{% else %}btn-warning{% endif %}">
+      View Alerts <i class="bi bi-arrow-right ms-1"></i>
+    </a>
+  </div>
+{% elif stats.total > 0 %}
+  <div class="alert alert-success d-flex align-items-center gap-2 shadow-sm border-0 mb-4">
+    <i class="bi bi-shield-check fs-5"></i>
+    <div><strong>All Clear!</strong> All {{ stats.total }} tracked medicines are currently safe to use.</div>
+  </div>
+{% endif %}
+
+<!-- KPI Summary Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="med-card kpi-card p-3 h-100">
+      <div class="d-flex align-items-center justify-content-between">
+        <div>
+          <div class="text-muted small fw-medium">Total Medicines</div>
+          <div class="display-6 fw-bold mt-1">{{ stats.total }}</div>
+          <div class="small text-muted">Tracked in inventory</div>
+        </div>
+        <div class="kpi-icon kpi-icon-blue"><i class="bi bi-capsule"></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="med-card kpi-card p-3 h-100">
+      <div class="d-flex align-items-center justify-content-between">
+        <div>
+          <div class="text-muted small fw-medium">Expired</div>
+          <div class="display-6 fw-bold text-danger mt-1">{{ stats.expired_count }}</div>
+          <div class="small text-danger">Do not consume</div>
+        </div>
+        <div class="kpi-icon kpi-icon-red"><i class="bi bi-x-octagon"></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="med-card kpi-card p-3 h-100">
+      <div class="d-flex align-items-center justify-content-between">
+        <div>
+          <div class="text-muted small fw-medium">Expiring Soon</div>
+          <div class="display-6 fw-bold mt-1" style="color: var(--med-warning);">{{ stats.expiring_soon_count }}</div>
+          <div class="small text-muted">Within {{ soon_days }} days</div>
+        </div>
+        <div class="kpi-icon kpi-icon-orange"><i class="bi bi-clock-history"></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="med-card kpi-card p-3 h-100">
+      <div class="d-flex align-items-center justify-content-between">
+        <div>
+          <div class="text-muted small fw-medium">Safe to Use</div>
+          <div class="display-6 fw-bold text-success mt-1">{{ stats.safe_count }}</div>
+          <div class="small text-success">&gt; {{ soon_days }} days remaining</div>
+        </div>
+        <div class="kpi-icon kpi-icon-green"><i class="bi bi-check2-circle"></i></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-5">
+    <div class="med-card p-3 p-md-4 h-100">
+      <div class="d-flex align-items-center justify-content-between mb-3">
+        <h2 class="h6 fw-bold mb-0">Expiry Status Breakdown</h2>
+        <span class="badge bg-light text-dark border">Live DB</span>
+      </div>
+      <div style="height: 250px; position: relative;">
+        <canvas id="statusDoughnutChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="med-card p-3 p-md-4 h-100">
+      <div class="d-flex align-items-center justify-content-between mb-3">
+        <h2 class="h6 fw-bold mb-0">Expiry Timeline Distribution</h2>
+        <a href="{{ url_for('reports') }}" class="small text-decoration-none">Open Reports <i class="bi bi-arrow-right"></i></a>
+      </div>
+      <div style="height: 250px; position: relative;">
+        <canvas id="timelineBarChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Priority Medicines Table -->
+<div class="med-card p-3 p-md-4">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+      <h2 class="h6 fw-bold mb-0">Upcoming &amp; Priority Expiries</h2>
+      <div class="small text-muted">Sorted by nearest expiry date</div>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('scan') }}" class="btn btn-sm btn-med-primary"><i class="bi bi-upc-scan me-1"></i>Scan New</a>
+      <a href="{{ url_for('inventory') }}" class="btn btn-sm btn-outline-secondary">Full Inventory</a>
+    </div>
+  </div>
+
+  {% if stats.all_medicines %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Medicine Name</th>
+            <th>Batch No.</th>
+            <th>MFG Date</th>
+            <th>Expiry Date</th>
+            <th>Status</th>
+            <th>Timeline</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for med in stats.all_medicines[:8] %}
+            <tr>
+              <td class="fw-semibold">{{ med.medicine_name }}</td>
+              <td><code>{{ med.batch_number or 'N/A' }}</code></td>
+              <td>{{ med.manufacturing_date or '—' }}</td>
+              <td class="fw-medium">{{ med.expiry_date }}</td>
+              <td>
+                {% if med.status == 'Expired' %}
+                  <span class="status-pill status-expired"><i class="bi bi-x-circle-fill"></i> Expired</span>
+                {% elif med.status == 'Expiring Soon' %}
+                  <span class="status-pill status-expiring-soon"><i class="bi bi-exclamation-circle-fill"></i> Expiring Soon</span>
+                {% else %}
+                  <span class="status-pill status-safe"><i class="bi bi-check-circle-fill"></i> Safe</span>
+                {% endif %}
+              </td>
+              <td class="small text-muted">{{ med.status_detail }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="text-center py-5">
+      <i class="bi bi-inbox fs-1 text-muted d-block mb-2"></i>
+      <h3 class="h6 fw-semibold">No medicines recorded yet</h3>
+      <p class="small text-muted mb-3">Upload or capture a medicine strip to extract expiry dates automatically.</p>
+      <a href="{{ url_for('scan') }}" class="btn btn-med-primary btn-sm">Scan Your First Medicine</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const expiredCount = {{ stats.expired_count }};
+    const soonCount = {{ stats.expiring_soon_count }};
+    const safeCount = {{ stats.safe_count }};
+    const bucketLabels = {{ stats.buckets.keys() | list | tojson }};
+    const bucketValues = {{ stats.buckets.values() | list | tojson }};
+
+    const doughnutCtx = document.getElementById("statusDoughnutChart");
+    if (doughnutCtx) {
+      new Chart(doughnutCtx, {
+        type: "doughnut",
+        data: {
+          labels: ["Expired", "Expiring Soon", "Safe"],
+          datasets: [{
+            data: [expiredCount, soonCount, safeCount],
+            backgroundColor: ["#dc2626", "#ea580c", "#16a34a"],
+            borderWidth: 2,
+            borderColor: "#ffffff"
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "66%",
+          plugins: {
+            legend: { position: "bottom" }
+          }
+        }
+      });
+    }
+
+    const barCtx = document.getElementById("timelineBarChart");
+    if (barCtx) {
+      new Chart(barCtx, {
+        type: "bar",
+        data: {
+          labels: bucketLabels,
+          datasets: [{
+            label: "Medicines",
+            data: bucketValues,
+            backgroundColor: ["#dc2626", "#ea580c", "#0284c7", "#0ea5e9", "#10b981"],
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, ticks: { precision: 0 } }
+          }
+        }
+      });
+    }
+  });
+</script>
+{% endblock %}

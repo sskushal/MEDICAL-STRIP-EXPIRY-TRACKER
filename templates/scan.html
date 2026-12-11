@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% block title %}Scan Medicine - MedTrack AI{% endblock %}
+{% block page_title %}Scan Medicine Strip{% endblock %}
+{% block page_subtitle %}Upload an image or use your camera for OpenCV + OCR expiry detection{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <!-- Left Column: Image Upload / Camera Capture & Previews -->
+  <div class="col-lg-6">
+    <div class="med-card p-3 p-md-4 mb-4">
+      <ul class="nav nav-pills mb-3" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active" id="upload-tab" data-bs-toggle="pill" data-bs-target="#uploadPane" type="button" role="tab">
+            <i class="bi bi-cloud-arrow-up me-1"></i> Upload Image
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="camera-tab" data-bs-toggle="pill" data-bs-target="#cameraPane" type="button" role="tab">
+            <i class="bi bi-camera-video me-1"></i> Camera Capture
+          </button>
+        </li>
+      </ul>
+
+      <div class="tab-content">
+        <!-- Upload Pane -->
+        <div class="tab-pane fade show active" id="uploadPane" role="tabpanel">
+          <div id="uploadDropzone" class="upload-dropzone">
+            <i class="bi bi-file-earmark-image fs-1 text-primary d-block mb-2"></i>
+            <div class="fw-semibold mb-1">Drag &amp; drop medicine packaging image here</div>
+            <div class="text-muted small mb-2">or click to browse (Supports JPG, JPEG, PNG up to 10 MB)</div>
+            <span class="badge bg-primary-subtle text-primary">Clear lighting &amp; flat strip works best</span>
+            <input type="file" id="medicineFileInput" accept=".jpg,.jpeg,.png,image/jpeg,image/png" class="d-none" />
+          </div>
+          <div class="mt-3">
+            <div class="small text-muted mb-1">Or load a sample test image (runs real OpenCV + OCR):</div>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-sm btn-outline-secondary sample-strip-btn" data-sample-url="{{ url_for('static', filename='images/samples/paracetamol_500mg.png') }}" data-sample-name="paracetamol_500mg.png">Paracetamol 500mg</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary sample-strip-btn" data-sample-url="{{ url_for('static', filename='images/samples/amoxicillin_250mg.jpg') }}" data-sample-name="amoxicillin_250mg.jpg">Amoxicillin 250mg</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary sample-strip-btn" data-sample-url="{{ url_for('static', filename='images/samples/cetirizine_10mg.png') }}" data-sample-name="cetirizine_10mg.png">Cetirizine 10mg</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Camera Pane -->
+        <div class="tab-pane fade" id="cameraPane" role="tabpanel">
+          <div id="cameraErrorMsg" class="alert alert-warning small d-none"></div>
+          <div class="preview-frame mb-3">
+            <video id="cameraVideo" class="camera-video d-none" autoplay playsinline></video>
+            <canvas id="cameraCanvas" class="d-none"></canvas>
+            <div class="text-muted small text-center px-3" id="cameraIdleHint">
+              Click <strong>Start Camera</strong> to capture a medicine strip photo live.
+            </div>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-primary btn-sm" id="startCameraBtn">
+              <i class="bi bi-camera-video me-1"></i> Start Camera
+            </button>
+            <button type="button" class="btn btn-med-green btn-sm d-none" id="capturePhotoBtn">
+              <i class="bi bi-camera me-1"></i> Capture Snapshot
+            </button>
+            <button type="button" class="btn btn-outline-danger btn-sm d-none" id="stopCameraBtn">
+              <i class="bi bi-stop-circle me-1"></i> Stop Camera
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-grid mt-3">
+        <button type="button" id="runOcrBtn" class="btn btn-med-primary py-2" disabled>
+          <span class="spinner-border spinner-border-sm me-2 d-none" id="ocrLoadingSpinner"></span>
+          <i class="bi bi-cpu me-1"></i> Extract Details with OCR
+        </button>
+      </div>
+    </div>
+
+    <!-- Image Previews -->
+    <div class="med-card p-3 p-md-4">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <h2 class="h6 fw-bold mb-0">Image Preview</h2>
+        <ul class="nav nav-tabs border-0 d-none" id="previewTabsWrap" role="tablist">
+          <li class="nav-item">
+            <button class="nav-link active py-1 px-2 small" data-bs-toggle="tab" data-bs-target="#origTab" type="button">Original</button>
+          </li>
+          <li class="nav-item">
+            <button class="nav-link py-1 px-2 small" data-bs-toggle="tab" data-bs-target="#procTab" type="button">OpenCV Enhanced</button>
+          </li>
+        </ul>
+      </div>
+      <div class="tab-content">
+        <div class="tab-pane fade show active" id="origTab">
+          <div class="preview-frame">
+            <img id="previewOriginalImg" class="d-none" alt="Uploaded medicine preview" />
+            <div id="previewPlaceholder" class="text-muted small text-center">
+              <i class="bi bi-image fs-2 d-block mb-1"></i>
+              Uploaded or captured image will appear here
+            </div>
+          </div>
+        </div>
+        <div class="tab-pane fade" id="procTab">
+          <div class="preview-frame">
+            <img id="previewProcessedImg" class="d-none" alt="OpenCV preprocessed medicine preview" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column: OCR Extracted Info & Verification Form -->
+  <div class="col-lg-6">
+    <div class="med-card p-3 p-md-4 h-100">
+      <h2 class="h6 fw-bold mb-1">Extracted Medicine Details</h2>
+      <p class="small text-muted mb-3">
+        Verify OCR-detected fields and correct any mistakes before saving to the database.
+      </p>
+
+      <div id="ocrResultAlert" class="d-none" role="alert"></div>
+
+      <div id="dateCandidatesContainer" class="mb-3"></div>
+
+      <form method="post" action="{{ url_for('save_scanned_medicine') }}">
+        <input type="hidden" name="image_path" id="scanImagePath" value="" />
+
+        <div class="mb-3">
+          <label for="scanMedName" class="form-label fw-medium small">Medicine Name <span class="text-danger">*</span></label>
+          <input type="text" class="form-control" id="scanMedName" name="medicine_name" placeholder="e.g., Paracetamol 500mg Tablets" required />
+        </div>
+
+        <div class="row g-3 mb-3">
+          <div class="col-sm-6">
+            <label for="scanMfgDate" class="form-label fw-medium small">Manufacturing Date (MFG)</label>
+            <input type="text" class="form-control" id="scanMfgDate" name="manufacturing_date" placeholder="YYYY-MM-DD, MM/YYYY, or MM/YY" />
+            <div class="form-text">Supports MM/YYYY, MM/YY, DD/MM/YYYY</div>
+          </div>
+          <div class="col-sm-6">
+            <label for="scanExpDate" class="form-label fw-medium small">Expiry Date (EXP) <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="scanExpDate" name="expiry_date" placeholder="YYYY-MM-DD, MM/YYYY, or MM/YY" required />
+            <div class="form-text">Normalized to YYYY-MM-DD on save</div>
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label for="scanBatchNumber" class="form-label fw-medium small">Batch / Lot Number</label>
+          <input type="text" class="form-control" id="scanBatchNumber" name="batch_number" placeholder="e.g., B2409A" />
+        </div>
+
+        <div class="mb-3">
+          <label for="scanNotes" class="form-label fw-medium small">Notes (Optional)</label>
+          <textarea class="form-control" id="scanNotes" name="notes" rows="2" placeholder="Dosage instructions or storage notes"></textarea>
+        </div>
+
+        <div class="accordion mb-3" id="rawOcrAccordion">
+          <div class="accordion-item border rounded">
+            <h2 class="accordion-header">
+              <button class="accordion-button collapsed py-2 small fw-medium" type="button" data-bs-toggle="collapse" data-bs-target="#rawOcrCollapse">
+                <i class="bi bi-text-left me-2"></i> Raw OCR Extracted Text
+              </button>
+            </h2>
+            <div id="rawOcrCollapse" class="accordion-collapse collapse">
+              <div class="accordion-body bg-light">
+                <pre id="rawOcrText" class="mb-0 small text-secondary" style="white-space: pre-wrap;">Run OCR scan to inspect raw detected text...</pre>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-med-green w-100 py-2">
+          <i class="bi bi-check2-square me-1"></i> Verify &amp; Save Medicine
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/scan.js') }}"></script>
+{% endblock %}
