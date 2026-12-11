@@ -60,6 +60,7 @@ medicine_expiry_tracker/
 └── tests/
     └── test_app.py         # Automated pytest suite
 ```
+<img width="938" height="436" alt="image" src="https://github.com/user-attachments/assets/e9d953d5-17fa-4d0d-8fc1-8edd4b4f1ea8" />
 
 ---
 <img width="940" height="440" alt="image" src="https://github.com/user-attachments/assets/eaaed996-2e71-4588-bf1e-b067bad7cf9a" />
