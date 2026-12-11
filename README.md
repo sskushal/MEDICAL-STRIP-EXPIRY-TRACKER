@@ -62,6 +62,7 @@ medicine_expiry_tracker/
 ```
 
 ---
+<img width="940" height="440" alt="image" src="https://github.com/user-attachments/assets/eaaed996-2e71-4588-bf1e-b067bad7cf9a" />
 
 ## Installation & Setup (Terminal or VS Code)
 
